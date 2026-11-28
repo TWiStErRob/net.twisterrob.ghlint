@@ -13,7 +13,7 @@ snakeyaml2 = "3.2"
 sarif4k = "0.8.0"
 clikt = "5.2.1"
 buildConfig = "6.1.2"
-r8 = "9.5.33"
+r8 = "9.5.34"
 classgraph = "5.0.2"
 
 junit-jupiter = "6.1.3"
