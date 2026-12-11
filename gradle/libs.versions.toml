@@ -7,7 +7,7 @@ kotlin-build = "2.5.0"
 kotlin-target = { strictly = "2.5.0" }
 kotlin-serialization = "1.13.0"
 
-detekt = "2.0.0-alpha.7"
+detekt = "2.0.0-alpha.8"
 jsr305 = "3.0.2"
 snakeyaml2 = "3.2"
 sarif4k = "0.8.0"
