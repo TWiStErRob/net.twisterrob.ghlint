@@ -2,7 +2,7 @@ package net.twisterrob.ghlint.model
 
 /**
  * See [list of permissions](
- * https://docs.github.com/en/actions/security-guides/automatic-token-authentication#permissions-for-the-github_token
+ * https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions
  * ).
  */
 @Suppress("detekt.ComplexInterface")
@@ -22,6 +22,7 @@ public interface Permissions {
 	public val securityEvents: Access
 	public val statuses: Access
 
+	/** The declared entries, expanding `read-all` and `write-all` to the known permissions. */
 	public val map: Map<String, String>
 
 	@Suppress("detekt.CyclomaticComplexMethod")

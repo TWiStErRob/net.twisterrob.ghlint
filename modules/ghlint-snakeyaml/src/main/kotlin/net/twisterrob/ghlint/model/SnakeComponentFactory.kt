@@ -329,12 +329,10 @@ public class SnakeComponentFactory(
 		)
 	}
 
-	internal fun createPermissions(node: Node): Permissions {
-		node as MappingNode
-		return SnakePermissions(
-			factory = this,
-			node = node,
-			target = node,
-		)
-	}
+	internal fun createPermissions(node: Node): Permissions =
+		when (node) {
+			is MappingNode -> SnakePermissions(factory = this, node = node, target = node)
+			is ScalarNode -> SnakeAllPermissions(factory = this, node = node)
+			else -> error("Unexpected permissions node: ${node.nodeType}")
+		}
 }
