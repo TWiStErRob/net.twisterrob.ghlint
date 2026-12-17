@@ -2,6 +2,7 @@ package net.twisterrob.ghlint.rules
 
 import io.kotest.matchers.shouldHave
 import net.twisterrob.ghlint.testing.check
+import net.twisterrob.ghlint.testing.invoke
 import net.twisterrob.ghlint.testing.jupiter.AcceptFailingDynamicTest
 import net.twisterrob.ghlint.testing.noFindings
 import net.twisterrob.ghlint.testing.singleFinding
@@ -24,7 +25,8 @@ class ExplicitJobPermissionsRuleTest {
 				+ "	location=compliant/example.yml/5:3-5:10,\n"
 				+ "	message=Job[example] should have explicit permissions.\n"
 				+ ")"
-				+ "]"
+				+ "]\n"
+				+ "expected:<0> but was:<1>"
 				+ "\\E$"
 	)
 	@Suppress("detekt.StringShouldBeRawString") // Cannot trimIndent on annotation parameters.
@@ -48,8 +50,9 @@ class ExplicitJobPermissionsRuleTest {
 			val results = check<ExplicitJobPermissionsRule>(file)
 
 			results shouldHave singleFinding(
-				"MissingJobPermissions",
-				"Job[test] is missing permissions."
+				issue = "MissingJobPermissions",
+				message = "Job[test] is missing permissions.",
+				location = file("test"),
 			)
 		}
 
@@ -66,8 +69,9 @@ class ExplicitJobPermissionsRuleTest {
 			val results = check<ExplicitJobPermissionsRule>(file)
 
 			results shouldHave singleFinding(
-				"MissingJobPermissions",
-				"Job[test] is missing permissions."
+				issue = "MissingJobPermissions",
+				message = "Job[test] is missing permissions.",
+				location = file("test"),
 			)
 		}
 
@@ -134,8 +138,9 @@ class ExplicitJobPermissionsRuleTest {
 			val results = check<ExplicitJobPermissionsRule>(file)
 
 			results shouldHave singleFinding(
-				"MissingJobPermissions",
-				"Job[test] is missing permissions."
+				issue = "MissingJobPermissions",
+				message = "Job[test] is missing permissions.",
+				location = file("test", 2),
 			)
 		}
 
@@ -164,8 +169,9 @@ class ExplicitJobPermissionsRuleTest {
 			val results = check<ExplicitJobPermissionsRule>(file)
 
 			results shouldHave singleFinding(
-				"MissingJobPermissions",
-				"Job[test] is missing permissions."
+				issue = "MissingJobPermissions",
+				message = "Job[test] is missing permissions.",
+				location = file("test", 2),
 			)
 		}
 
@@ -212,7 +218,7 @@ class ExplicitJobPermissionsRuleTest {
 				"""
 					on: push
 					permissions:
-					  contents: read
+					  contents: write
 					jobs:
 					  test:
 					    runs-on: test
@@ -224,8 +230,9 @@ class ExplicitJobPermissionsRuleTest {
 			val results = check<ExplicitJobPermissionsRule>(file)
 
 			results shouldHave singleFinding(
-				"ExplicitJobPermissions",
-				"Job[test] should have explicit permissions."
+				issue = "ExplicitJobPermissions",
+				message = "Job[test] should have explicit permissions.",
+				location = file("test"),
 			)
 		}
 
@@ -234,7 +241,7 @@ class ExplicitJobPermissionsRuleTest {
 				"""
 					on: push
 					permissions:
-					  contents: read
+					  actions: read
 					jobs:
 					  test:
 					    uses: reusable/workflow.yml
@@ -244,8 +251,9 @@ class ExplicitJobPermissionsRuleTest {
 			val results = check<ExplicitJobPermissionsRule>(file)
 
 			results shouldHave singleFinding(
-				"ExplicitJobPermissions",
-				"Job[test] should have explicit permissions."
+				issue = "ExplicitJobPermissions",
+				message = "Job[test] should have explicit permissions.",
+				location = file("test"),
 			)
 		}
 
@@ -285,6 +293,47 @@ class ExplicitJobPermissionsRuleTest {
 			results shouldHave noFindings()
 		}
 
+		@Test fun `passes when only read permission is given on the workflow level for normal job`() {
+			val file = workflow(
+				"""
+					on: push
+					permissions:
+					  contents: read
+					jobs:
+					  test-normal:
+					    runs-on: test
+					    steps:
+					      - run: echo "Test"
+					  test-reusable:
+					    uses: reusable/workflow.yml
+				""".trimIndent(),
+			)
+
+			val results = check<ExplicitJobPermissionsRule>(file)
+
+			results shouldHave noFindings()
+		}
+
+		@Test fun `passes when there are no permissions on the workflow level`() {
+			val file = workflow(
+				"""
+					on: push
+					permissions: {}
+					jobs:
+					  test-normal:
+					    runs-on: test
+					    steps:
+					      - run: echo "Test"
+					  test-reusable:
+					    uses: reusable/workflow.yml
+				""".trimIndent(),
+			)
+
+			val results = check<ExplicitJobPermissionsRule>(file)
+
+			results shouldHave noFindings()
+		}
+
 		@Test fun `should report when redundant workflow level permissions and job-level permissions`() {
 			val file = workflow(
 				"""
@@ -306,8 +355,9 @@ class ExplicitJobPermissionsRuleTest {
 			val results = check<ExplicitJobPermissionsRule>(file)
 
 			results shouldHave singleFinding(
-				"ExplicitJobPermissions",
-				"Workflow[test] has redundant permissions."
+				issue = "ExplicitJobPermissions",
+				message = "Workflow[test] has redundant permissions.",
+				location = file("jobs"),
 			)
 		}
 	}

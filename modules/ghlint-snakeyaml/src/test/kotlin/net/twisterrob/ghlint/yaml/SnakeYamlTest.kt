@@ -1,10 +1,15 @@
 package net.twisterrob.ghlint.yaml
 
 import io.kotest.matchers.shouldBe
-import net.twisterrob.ghlint.model.FileLocation
-import net.twisterrob.ghlint.model.RawFile
+import net.twisterrob.ghlint.testing.yaml
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertInstanceOf
+import org.junit.jupiter.api.assertThrows
+import org.snakeyaml.engine.v2.nodes.MappingNode
+import org.snakeyaml.engine.v2.nodes.NodeTuple
+import org.snakeyaml.engine.v2.nodes.ScalarNode
 
 class SnakeYamlTest {
 
@@ -121,8 +126,58 @@ class SnakeYamlTest {
 		}
 	}
 
+	@Nested
+	inner class EdgeCases {
+		@Test fun empty() {
+			val node = SnakeYaml.loadRaw(yaml("", "test.yml"))
+			assertInstanceOf<ScalarNode>(node)
+			assertEquals("", node.value)
+		}
+
+		@Test fun newline() {
+			val node = SnakeYaml.loadRaw(yaml("\n", "test.yml"))
+			assertInstanceOf<MappingNode>(node)
+			assertEquals(emptyList<NodeTuple>(), node.value)
+		}
+
+		@Test fun tab() {
+			val node = SnakeYaml.loadRaw(yaml("\t", "test.yml"))
+			assertInstanceOf<ScalarNode>(node)
+			assertEquals("", node.value)
+		}
+
+		@Test fun tabs() {
+			val node = SnakeYaml.loadRaw(yaml("\t\t", "test.yml"))
+			assertInstanceOf<ScalarNode>(node)
+			assertEquals("", node.value)
+		}
+
+		@Test fun `tab indentation is invalid`() {
+			val ex = assertThrows<IllegalArgumentException> {
+				SnakeYaml.loadRaw(
+					yaml(
+						"""
+							key:
+								value
+						""".trimIndent(),
+						"test.yml",
+					),
+				)
+			}
+			val error = """
+				Failed to parse YAML: while scanning for the next token
+				found character '\t(TAB)' that cannot start any token. (Do not use \t(TAB) for indentation)
+				 in reader, line 2, column 1:
+				    	value
+				    ^
+				
+			""".trimIndent()
+			assertEquals(error, ex.message)
+		}
+	}
+
 	private fun reserialize(yaml: String) {
-		val result = SnakeYaml.loadRaw(RawFile(FileLocation("test.yml"), yaml))
+		val result = SnakeYaml.loadRaw(yaml(yaml))
 		val dumped = SnakeYaml.save(result)
 		dumped shouldBe yaml
 	}

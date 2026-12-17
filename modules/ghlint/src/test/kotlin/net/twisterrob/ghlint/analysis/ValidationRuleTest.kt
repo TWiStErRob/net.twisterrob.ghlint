@@ -6,6 +6,7 @@ import net.twisterrob.ghlint.testing.action
 import net.twisterrob.ghlint.testing.check
 import net.twisterrob.ghlint.testing.checkUnsafe
 import net.twisterrob.ghlint.testing.exactFindings
+import net.twisterrob.ghlint.testing.invoke
 import net.twisterrob.ghlint.testing.jupiter.AcceptFailingDynamicTest
 import net.twisterrob.ghlint.testing.noFindings
 import net.twisterrob.ghlint.testing.singleFinding
@@ -26,7 +27,7 @@ class ValidationRuleTest {
 				+ "\trule=net.twisterrob.ghlint.analysis.ValidationRule@\\E[0-9a-f]+\\Q,\n"
 				+ "\tissue=JsonSchemaValidation,\n"
 				+ "\tlocation=non-compliant/example.yml/1:1-1:9,\n"
-				+ "\tmessage=Object does not have some of the required properties [[jobs]] ()\n"
+				+ "\tmessage=Object does not have some of the required properties [jobs] ()\n"
 				+ ")\n"
 				+ "Finding(\n"
 				+ "\trule=net.twisterrob.ghlint.analysis.ValidationRule@\\E[0-9a-f]+\\Q,\n"
@@ -41,7 +42,7 @@ class ValidationRuleTest {
 				+ "\trule=net.twisterrob.ghlint.analysis.ValidationRule@\\E[0-9a-f]+\\Q,\n"
 				+ "\tissue=JsonSchemaValidation,\n"
 				+ "\tlocation=non-compliant/example.yml/1:1-1:9,\n"
-				+ "\tmessage=Object does not have some of the required properties [[jobs]] ()\n"
+				+ "\tmessage=Object does not have some of the required properties [jobs] ()\n"
 				+ ")\n"
 				+ "Finding(\n"
 				+ "\trule=net.twisterrob.ghlint.analysis.ValidationRule@\\E[0-9a-f]+\\Q,\n"
@@ -69,15 +70,16 @@ class ValidationRuleTest {
 				```
 				java.lang.IllegalArgumentException: Failed to parse YAML: while scanning an alias
 				 in reader, line 1, column 10:
-				     *
-				     ^
+				    mapping: *
+				             ^
 				unexpected character found ${'\u0000'}(0)
 				 in reader, line 1, column 11:
-				     *
-				      ^
+				    mapping: *
+				              ^
 				
 				```
 			""".trimIndent(),
+			location = file(file.content),
 		)
 	}
 
@@ -94,8 +96,9 @@ class ValidationRuleTest {
 			aFinding(
 				issue = "JsonSchemaValidation",
 				message = """
-					Object does not have some of the required properties [[jobs, on]] ()
+					Object does not have some of the required properties [jobs, on] ()
 				""".trimIndent(),
+				location = file(file.content),
 			),
 			aFinding(
 				issue = "YamlLoadError",
@@ -105,6 +108,7 @@ class ValidationRuleTest {
 					java.lang.IllegalStateException: Missing required key: jobs in [foo]
 					```
 				""".trimIndent(),
+				location = file(file.content),
 			),
 		)
 	}
@@ -122,8 +126,9 @@ class ValidationRuleTest {
 			aFinding(
 				issue = "JsonSchemaValidation",
 				message = """
-					Object does not have some of the required properties [[name, description, runs]] ()
+					Object does not have some of the required properties [name, description, runs] ()
 				""".trimIndent(),
+				location = file(file.content),
 			),
 			aFinding(
 				issue = "YamlLoadError",
@@ -133,6 +138,7 @@ class ValidationRuleTest {
 					java.lang.IllegalStateException: Missing required key: name in [foo]
 					```
 				""".trimIndent(),
+				location = file(file.content),
 			),
 		)
 	}
@@ -174,6 +180,7 @@ class ValidationRuleTest {
 		findings shouldHave singleFinding(
 			issue = "JsonSchemaValidation",
 			message = "Duplicate key: a-job (/jobs/a-job)",
+			location = "test.yml/7:5-10:34",
 		)
 	}
 

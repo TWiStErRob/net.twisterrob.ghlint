@@ -142,7 +142,7 @@ public class JobDependenciesRule : VisitorRule, WorkflowVisitor {
 private fun buildJobGraph(jobs: Map<String, Job>, missingNeeds: (Job, String) -> Unit): Map<Job, Set<Job>> {
 	val graph: MutableMap<Job, MutableSet<Job>> = mutableMapOf()
 	jobs.values.forEach { job ->
-		graph.getOrPut(job) { mutableSetOf() }
+		val _ = graph.getOrPut(job) { mutableSetOf() }
 		job.needs.orEmpty().forEach { neededId ->
 			val needed = jobs[neededId]
 			if (needed != null) {

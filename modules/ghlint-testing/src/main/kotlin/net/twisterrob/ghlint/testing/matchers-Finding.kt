@@ -1,7 +1,5 @@
 package net.twisterrob.ghlint.testing
 
-import io.kotest.assertions.print.Print
-import io.kotest.assertions.print.Printed
 import io.kotest.assertions.print.Printers
 import io.kotest.matchers.Matcher
 import io.kotest.matchers.MatcherResult
@@ -14,19 +12,8 @@ import net.twisterrob.ghlint.rule.Issue
 
 @Suppress("unused") // Initialize static framework when these assertions are used.
 private val init = run {
-	Printers.add(Finding::class, object : Print<Finding> {
-		override fun print(a: Finding, level: Int): Printed = Printed(a.testString())
-
-		@Suppress("OVERRIDE_DEPRECATION")
-		override fun print(a: Finding): Printed = error("Unused")
-	})
-
-	Printers.add(Issue::class, object : Print<Issue> {
-		override fun print(a: Issue, level: Int): Printed = Printed(a.testString())
-
-		@Suppress("OVERRIDE_DEPRECATION")
-		override fun print(a: Issue): Printed = error("Unused")
-	})
+	Printers.safeAdd(Finding::testString)
+	Printers.safeAdd(Issue::testString)
 }
 
 /**
@@ -91,8 +78,8 @@ public fun singleFinding(issue: String, message: String): Matcher<List<Finding>>
  * ```
  * but it's recommended to use [exactFindings] wherever possible.
  */
-public fun singleFinding(issue: String, location: String, message: String): Matcher<List<Finding>> =
-	haveSize<Finding>(1) and aFinding(issue, location, message)
+public fun singleFinding(issue: String, message: String, location: String): Matcher<List<Finding>> =
+	haveSize<Finding>(1) and aFinding(issue, message, location)
 
 /**
  * Matches a specific finding in the list.
@@ -123,7 +110,7 @@ public fun aFinding(issue: String, message: String): Matcher<List<Finding>> =
  *
  * @see aLocation
  */
-public fun aFinding(issue: String, location: String, message: String): Matcher<List<Finding>> =
+public fun aFinding(issue: String, message: String, location: String): Matcher<List<Finding>> =
 	object : Matcher<List<Finding>> {
 		override fun test(value: List<Finding>): MatcherResult = MatcherResult(
 			value.singleOrNull {

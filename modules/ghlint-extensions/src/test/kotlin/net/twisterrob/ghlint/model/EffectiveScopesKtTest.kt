@@ -82,7 +82,7 @@ class EffectiveScopesKtTest {
 		permissions.effectiveScopes shouldBe implicitPermissionsExcluding()
 	}
 
-	@Test fun `all read includes reads`() {
+	@Test fun `read access to all readable permissions`() {
 		val permissions = loadPermissions(
 			"""
 				on: push
@@ -93,7 +93,6 @@ class EffectiveScopesKtTest {
 				  contents: read
 				  deployments: read
 				  discussions: read
-				  id-token: read
 				  issues: read
 				  packages: read
 				  pages: read
@@ -108,7 +107,7 @@ class EffectiveScopesKtTest {
 		)
 
 		permissions.effectiveScopes shouldBe Permission.entries
-				.map { Scope(it, Access.READ) }
+				.map { Scope(it, if (it == Permission.ID_TOKEN) Access.NONE else Access.READ) }
 				.toSet()
 	}
 

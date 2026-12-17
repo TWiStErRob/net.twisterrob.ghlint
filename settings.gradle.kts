@@ -14,23 +14,17 @@ pluginManagement {
 }
 
 plugins {
-	id("net.twisterrob.gradle.plugin.settings") version "0.17"
-	id("org.gradle.toolchains.foojay-resolver-convention") version "0.8.0"
+	id("net.twisterrob.gradle.plugin.settings") version "0.20"
+	id("net.twisterrob.gradle.plugin.nagging") version "0.20"
+	id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
 @Suppress("UnstableApiUsage")
 dependencyResolutionManagement {
-	repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+	repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
 	repositories {
 		mavenCentral()
-		exclusiveContent {
-			forRepository {
-				maven("https://storage.googleapis.com/r8-releases/raw") { name = "R8 releases" }
-			}
-			filter {
-				includeModule("com.android.tools", "r8")
-			}
-		}
+		google()
 	}
 }
 

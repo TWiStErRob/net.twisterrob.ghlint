@@ -20,7 +20,8 @@ class DefaultRuleSetTest {
 				+ "	location=compliant/example.yml/5:3-5:10,\n"
 				+ "	message=Job[example] should have explicit permissions.\n"
 				+ ")"
-				+ "]"
+				+ "]\n"
+				+ "expected:<0> but was:<1>"
 				+ "\\E$"
 	)
 	@AcceptFailingDynamicTest(
@@ -31,7 +32,7 @@ class DefaultRuleSetTest {
 				+ "\trule=net.twisterrob.ghlint.analysis.ValidationRule@\\E[0-9a-f]+\\Q,\n"
 				+ "\tissue=JsonSchemaValidation,\n"
 				+ "\tlocation=non-compliant/example.yml/1:1-6:50,\n"
-				+ "\tmessage=Object does not have some of the required properties [[jobs, on]] ()\n"
+				+ "\tmessage=Object does not have some of the required properties [jobs, on] ()\n"
 				+ ")\n"
 				+ "Finding(\n"
 				+ "\trule=net.twisterrob.ghlint.analysis.ValidationRule@\\E[0-9a-f]+\\Q,\n"

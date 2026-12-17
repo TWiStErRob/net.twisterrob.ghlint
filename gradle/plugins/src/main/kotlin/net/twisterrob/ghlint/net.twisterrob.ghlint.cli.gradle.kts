@@ -1,5 +1,4 @@
 import net.twisterrob.ghlint.build.dsl.libs
-import org.jetbrains.kotlin.gradle.dsl.ExplicitApiMode
 
 plugins {
 	id("org.gradle.application")
@@ -10,13 +9,9 @@ plugins {
 	id("net.twisterrob.ghlint.build.publishing")
 }
 
-kotlin {
-	explicitApi = ExplicitApiMode.Strict
-}
-
 tasks.named<JavaExec>("run").configure { setWorkingDir(rootProject.layout.projectDirectory) }
 
-val fatJar = tasks.register<Jar>("fatJar") {
+private val fatJar = tasks.register<Jar>("fatJar") {
 	manifest {
 		attributes(
 			"Main-Class" to application.mainClass.get()
@@ -36,20 +31,21 @@ val fatJar = tasks.register<Jar>("fatJar") {
 		// Maven metadata.
 		"META-INF/maven/**",
 	)
-	duplicatesStrategy = DuplicatesStrategy.FAIL
+	// TODEL try to revert to .FAIL after https://github.com/ajalt/mordant/pull/232 is merged.
+	duplicatesStrategy = DuplicatesStrategy.INCLUDE
 }
 
-val r8Deps: Configuration = @Suppress("UnstableApiUsage") configurations.dependencyScope("r8").get()
+private val r8Deps: Configuration = @Suppress("UnstableApiUsage") configurations.dependencyScope("r8").get()
 
 dependencies {
 	r8Deps(libs.r8)
 }
 
-val r8: Provider<out Configuration> = configurations.resolvable("r8RuntimeClasspath") {
+private val r8: Provider<out Configuration> = configurations.resolvable("r8RuntimeClasspath") {
 	extendsFrom(r8Deps)
 }
 
-val r8Jar = tasks.register<JavaExec>("r8Jar") {
+private val r8Jar = tasks.register<JavaExec>("r8Jar") {
 	val r8Dir = layout.buildDirectory.dir("r8")
 	val r8File = r8Dir.map { it.file("minified.jar") }
 	val rulesFile = layout.projectDirectory.file("src/main/r8.pro")
@@ -65,9 +61,9 @@ val r8Jar = tasks.register<JavaExec>("r8Jar") {
 	outputs.file(r8File)
 	outputs.file(configFile)
 
-	// R8 uses the executing JDK to determine the classfile target.
 	javaLauncher = javaToolchains.launcherFor {
-		languageVersion = libs.versions.java.target.map(JavaLanguageVersion::of)
+		// See https://github.com/ajalt/mordant/issues/233 why this is hardcoded.
+		languageVersion = JavaLanguageVersion.of(22)
 		vendor = JvmVendorSpec.ADOPTIUM // Temurin
 	}
 
@@ -76,18 +72,28 @@ val r8Jar = tasks.register<JavaExec>("r8Jar") {
 	classpath(r8)
 	mainClass = "com.android.tools.r8.R8"
 	args = listOf(
-		"--release",
+		// Keep debug information like line numbers and class file names.
+		// If it crashes, we have clean stack trace.
+		"--debug",
+		// Do not obfuscate the names.
+		// (--debug turns this off automatically, keep it in case we switch to --release.)
 		"--no-minification",
+		// Output a .jar with .class files, not .dex (default).
 		"--classfile",
+		// Input config to define app-specific rules.
 		"--pg-conf", rulesFile.asFile.absolutePath,
+		// Write full config in case we need to look at what rules were merged from external .jar files.
 		"--pg-conf-output", configFile.get().asFile.absolutePath,
-		"--output", r8File.get().asFile.absolutePath,
+		// JDK jar for resolving Java classes.
 		"--lib", javaLauncher.get().metadata.installationPath.asFile.absolutePath,
+		// Output .jar file.
+		"--output", r8File.get().asFile.absolutePath,
+		// Input .jar file.
 		fatJarFile.get().asFile.absolutePath,
 	)
 }
 
-val cliJar = tasks.register<Sync>("cliJar") {
+private val cliJar = tasks.register<Sync>("cliJar") {
 	from(r8Jar)
 	into(layout.buildDirectory.dir("cli"))
 	include("*.jar")

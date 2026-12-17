@@ -1,6 +1,7 @@
 package net.twisterrob.ghlint.cli
 
 import com.github.ajalt.clikt.core.CliktCommand
+import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.PrintMessage
 import com.github.ajalt.clikt.core.ProgramResult
 import com.github.ajalt.clikt.core.context
@@ -16,34 +17,15 @@ import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.help
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.types.path
+import com.github.ajalt.mordant.rendering.Whitespace
+import com.github.ajalt.mordant.widgets.Text
 import net.twisterrob.ghlint.Configuration
 import net.twisterrob.ghlint.GHLINT_VERSION
 import net.twisterrob.ghlint.GHLint
 import java.nio.file.Path
 
-public class CLI : CliktCommand(
+internal class CLI : CliktCommand(
 	name = "ghlint",
-	printHelpOnEmptyArgs = true,
-	help = """
-		GitHub Actions Linter (GH-Lint).
-		A tool to lint GitHub Actions workflows and actions.  
-		See https://ghlint.twisterrob.net for more information.
-	""".trimIndent(),
-	epilog = """
-		Example usages:
-		
-		**Lint a single workflow**:  
-		`$ ghlint .github/workflows/main.yml`
-		
-		**Lint all workflows in GitHub Actions CI**:  
-		`$ ghlint --verbose --sarif=report.sarif.json .github/workflows/*.yml`
-		
-		**Lint a single action in repository root.**:  
-		`$ ghlint action.yml`
-		
-		**Lint for CI actions in a directory**:  
-		`$ ghlint actions/my-action/action.yml`
-	""".trimIndent(),
 ), Configuration {
 
 	@Suppress("detekt.ClassOrdering")
@@ -54,13 +36,16 @@ public class CLI : CliktCommand(
 
 	init {
 		context {
-			helpFormatter = {
-				MordantHelpFormatter(
-					context = it,
+			helpFormatter = { context ->
+				object : MordantHelpFormatter(
+					context = context,
 					showRequiredTag = true,
 					showDefaultValues = true,
 					requiredOptionMarker = "*",
-				)
+				) {
+					override fun renderWrappedText(text: String): Text =
+						Text(text, whitespace = Whitespace.PRE_WRAP)
+				}
 			}
 		}
 	}
@@ -72,7 +57,7 @@ public class CLI : CliktCommand(
 		.multiple(required = true)
 		.help("Workflow YML files to check for problems.")
 
-	private val inputs: InputOptions by InputOptions()
+	private val reporting: ReportingOptions by ReportingOptions()
 
 	override val root: Path by option("--root")
 		.path(mustExist = true, canBeDir = true, canBeFile = false)
@@ -89,26 +74,55 @@ public class CLI : CliktCommand(
 		}
 	}
 
-	override val isReportExitCode: Boolean get() = inputs.isReportExitCode
-	override val isReportConsole: Boolean get() = inputs.isReportConsole
-	override val isReportGitHubCommands: Boolean get() = inputs.isReportGitHubCommands
-	override val sarifReportLocation: Path? get() = inputs.sarifReportLocation
+	override val printHelpOnEmptyArgs: Boolean = true
 
-	private class InputOptions : OptionGroup("Reporting") {
+	override val isReportExitCode: Boolean get() = reporting.isExitCode
+	override val isReportConsole: Boolean get() = reporting.isConsoleLog
+	override val isReportGitHubCommands: Boolean get() = reporting.isGitHubCommands
+	override val sarifReportLocation: Path? get() = reporting.sarifLocation
 
-		val isReportExitCode: Boolean by option("--exit")
+	override fun help(context: Context): String =
+		"""
+			GitHub Actions Linter (GH-Lint).
+			A tool to lint GitHub Actions workflows and actions.  
+			See https://ghlint.twisterrob.net for more information.
+		""".trimIndent()
+
+	override fun helpEpilog(context: Context): String =
+		"""
+			Example usages:
+			
+			**Lint a single workflow**:  
+			`$ ghlint .github/workflows/main.yml`
+			
+			**Lint all workflows in GitHub Actions CI**:  
+			`$ ghlint --verbose --sarif=report.sarif.json .github/workflows/*.yml`
+			
+			**Lint a single action in repository root.**:  
+			`$ ghlint action.yml`
+			
+			**Lint for CI actions in a directory**:  
+			`$ ghlint actions/my-action/action.yml`
+		""".trimIndent()
+
+	private class ReportingOptions : OptionGroup(
+		name = "Reporting",
+		help = "How GH-Lint reports the results.",
+	) {
+
+		val isExitCode: Boolean by option("--exit")
 			.flag("--ignore-failures", default = false, defaultForHelp = "--ignore-failures")
 			.help("Exit with non-zero code if there are findings.")
 
-		val isReportConsole: Boolean by option("--console")
+		val isConsoleLog: Boolean by option("--console")
 			.flag("--silent", default = true, defaultForHelp = "--console")
 			.help("Output to console. --silent does not affect --verbose, only findings.")
 
-		val isReportGitHubCommands: Boolean by option("--ghcommands")
+		val isGitHubCommands: Boolean by option("--ghcommands")
 			.flag(defaultForHelp = "off")
 			.help("Output GitHub Commands (warnings).")
 
-		val sarifReportLocation: Path? by option("--sarif")
+		val sarifLocation: Path? by option("--sarif", metavar = "report-path")
 			// Theoretically mustBeWritable = true, but Java requires the file to exists, which is silly.
 			.path(canBeDir = false)
 			.help("Output a SARIF file.")

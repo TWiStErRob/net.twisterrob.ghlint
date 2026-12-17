@@ -20,24 +20,24 @@ internal class SnakeYamlJsonNode private constructor(
 	private val nodeType: SimpleType = Factory.computeNodeType(node),
 ) : JsonNode {
 
-	public constructor(factory: Factory, node: Node) : this(factory, node, "")
+	constructor(factory: Factory, node: Node) : this(factory, node, "")
 
-	public override fun getJsonPointer(): String = jsonPointer
-	public override fun getNodeType(): SimpleType = nodeType
+	override fun getJsonPointer(): String = jsonPointer
+	override fun getNodeType(): SimpleType = nodeType
 
-	public override fun asBoolean(): Boolean = asString().toBoolean()
-	public override fun asInteger(): BigInteger = asString().toBigInteger()
-	public override fun asNumber(): BigDecimal = asString().toBigDecimal()
+	override fun asBoolean(): Boolean = asString().toBoolean()
+	override fun asInteger(): BigInteger = asString().toBigInteger()
+	override fun asNumber(): BigDecimal = asString().toBigDecimal()
 
-	public override fun asString(): String =
+	override fun asString(): String =
 		(node as ScalarNode).value
 
-	public override fun asArray(): List<JsonNode> =
+	override fun asArray(): List<JsonNode> =
 		(node as SequenceNode).value.mapIndexed { index, node ->
 			SnakeYamlJsonNode(factory, node, "${jsonPointer}/${index}")
 		}
 
-	public override fun asObject(): Map<String, JsonNode> =
+	override fun asObject(): Map<String, JsonNode> =
 		(node as MappingNode).value.associate { entry ->
 			val key = (entry.keyNode!! as ScalarNode).value
 			val jsonPointer = "${jsonPointer}/${JsonNode.encodeJsonPointer(key)}"
@@ -45,11 +45,46 @@ internal class SnakeYamlJsonNode private constructor(
 			key to value
 		}
 
-	public class Factory(
+	override fun equals(other: Any?): Boolean {
+		if (this === other) {
+			return true
+		}
+		if (other !is SnakeYamlJsonNode) {
+			return false
+		}
+		if (getNodeType() != other.getNodeType()) {
+			return false
+		}
+		return when (getNodeType()) {
+			SimpleType.OBJECT -> asObject() == other.asObject()
+			SimpleType.STRING -> asString() == other.asString()
+			SimpleType.ARRAY -> asArray() == other.asArray()
+			SimpleType.NULL -> true
+			SimpleType.BOOLEAN -> asBoolean() == other.asBoolean()
+			SimpleType.INTEGER -> asInteger() == other.asInteger()
+			SimpleType.NUMBER -> asNumber() == other.asNumber()
+		}
+	}
+
+	override fun hashCode(): Int {
+		var result = getNodeType().hashCode()
+		result = 31 * result + when (getNodeType()) {
+			SimpleType.ARRAY -> asArray().hashCode()
+			SimpleType.OBJECT -> asObject().hashCode()
+			SimpleType.STRING -> asString().hashCode()
+			SimpleType.NULL -> 0
+			SimpleType.BOOLEAN -> asBoolean().hashCode()
+			SimpleType.INTEGER -> asInteger().hashCode()
+			SimpleType.NUMBER -> asNumber().hashCode()
+		}
+		return result
+	}
+
+	class Factory(
 		private val parse: (String) -> Node,
 	) : JsonNodeFactory {
 
-		public override fun wrap(node: Any): JsonNode =
+		override fun wrap(node: Any): JsonNode =
 			when {
 				node is SnakeYamlJsonNode -> node
 
@@ -59,7 +94,7 @@ internal class SnakeYamlJsonNode private constructor(
 				else -> error("Cannot wrap object (${node}) which is not a Sequence, Mapping or Scalar.")
 			}
 
-		public override fun create(rawJson: String): JsonNode =
+		override fun create(rawJson: String): JsonNode =
 			wrap(parse(rawJson))
 
 		internal companion object {
