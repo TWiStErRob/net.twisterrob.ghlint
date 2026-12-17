@@ -1,369 +1,184 @@
 package net.twisterrob.ghlint.rules
 
 import io.kotest.matchers.shouldHave
+import net.twisterrob.ghlint.model.Access
+import net.twisterrob.ghlint.model.Permission
+import net.twisterrob.ghlint.model.Scope
+import net.twisterrob.ghlint.rules.permissions.RequiredScope
 import net.twisterrob.ghlint.testing.aFinding
 import net.twisterrob.ghlint.testing.check
 import net.twisterrob.ghlint.testing.exactFindings
+import net.twisterrob.ghlint.testing.invoke
 import net.twisterrob.ghlint.testing.noFindings
 import net.twisterrob.ghlint.testing.singleFinding
 import net.twisterrob.ghlint.testing.test
 import net.twisterrob.ghlint.testing.workflow
-import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestFactory
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.MethodSource
 
 class RequiredPermissionsRuleTest {
 
 	@TestFactory fun metadata() = test(RequiredPermissionsRule::class)
 
-	@Nested
-	inner class Checkout {
-		@Test fun `reports when missing contents permission`() {
-			val file = workflow(
-				"""
-					on: push
-					jobs:
-					  test:
-					    runs-on: ubuntu-latest
-					    permissions:
-					      pull-requests: write
-					    steps:
-					      - uses: actions/checkout@v4
-				""".trimIndent(),
-			)
-
-			val results = check<RequiredPermissionsRule>(file)
-
-			results shouldHave singleFinding(
-				"MissingRequiredActionPermissions",
-				"Step[actions/checkout@v4] in Job[test] requires `contents: read` permission for `actions/checkout` to work: " +
-						"To read the repository contents during git clone/fetch.",
-			)
-		}
-
-		@Test fun `passes when contents permission is specified`() {
-			val file = workflow(
-				"""
-					on: push
-					jobs:
-					  test:
-					    runs-on: ubuntu-latest
-					    permissions:
-					      contents: read
-					    steps:
-					      - uses: actions/checkout@v4
-				""".trimIndent(),
-			)
-
-			val results = check<RequiredPermissionsRule>(file)
-
-			results shouldHave noFindings()
-		}
-
-		@Test fun `passes when contents permission is specified at workflow level`() {
-			val file = workflow(
-				"""
-					on: push
-					permissions:
-					  contents: read
-					jobs:
-					  test:
-					    runs-on: ubuntu-latest
-					    steps:
-					      - uses: actions/checkout@v4
-				""".trimIndent(),
-			)
-
-			val results = check<RequiredPermissionsRule>(file)
-
-			results shouldHave noFindings()
-		}
-
-		@Test fun `passes when contents permission is specified at higher access level`() {
-			val file = workflow(
-				"""
-					on: push
-					jobs:
-					  test:
-					    runs-on: ubuntu-latest
-					    permissions:
-					      contents: write
-					    steps:
-					      - uses: actions/checkout@v4
-				""".trimIndent(),
-			)
-
-			val results = check<RequiredPermissionsRule>(file)
-
-			results shouldHave noFindings()
-		}
-
-		@Test fun `passes when contents permission is satisfied via an external token`() {
-			val file = workflow(
-				"""
-					on: push
-					jobs:
-					  test:
-					    permissions:
-					      packages: read
-					    runs-on: ubuntu-latest
-					    steps:
-					      - uses: actions/checkout@v4
-					        with:
-					          token: ${'$'}{{ secrets.some_token }}
-				""".trimIndent(),
-			)
-
-			val results = check<RequiredPermissionsRule>(file)
-
-			results shouldHave noFindings()
-		}
-
-		@MethodSource("net.twisterrob.ghlint.rules.RequiredPermissionsRuleTest#gitHubTokens")
-		@ParameterizedTest
-		fun `reports when missing contents permission for github token`(
-			githubToken: String,
-		) {
-			val file = workflow(
-				"""
-					on: push
-					jobs:
-					  test:
-					    permissions:
-					      packages: read
-					    runs-on: ubuntu-latest
-					    steps:
-					      - uses: actions/checkout@v4
-					        with:
-					          token: ${githubToken}
-				""".trimIndent(),
-			)
-
-			val results = check<RequiredPermissionsRule>(file)
-
-			results shouldHave singleFinding(
-				"MissingRequiredActionPermissions",
-				"Step[actions/checkout@v4] in Job[test] requires `contents: read` permission for `actions/checkout` to work: " +
-						"To read the repository contents during git clone/fetch.",
-			)
-		}
-	}
-
-	@Nested
-	inner class Stale {
-		@Test fun `passes when basic permissions are specified`() {
-			val file = workflow(
-				"""
-					on: push
-					jobs:
-					  test:
-					    permissions:
-					      issues: write
-					      pull-requests: write
-					    runs-on: ubuntu-latest
-					    steps:
-					      - uses: actions/stale@v4
-				""".trimIndent(),
-			)
-
-			val results = check<RequiredPermissionsRule>(file)
-
-			results shouldHave noFindings()
-		}
-
-		@Test fun `passes when permissions are specified for delete-branch`() {
-			val file = workflow(
-				"""
-					on: push
-					jobs:
-					  test:
-					    permissions:
-					      issues: write
-					      pull-requests: write
-					      contents: write
-					    runs-on: ubuntu-latest
-					    steps:
-					      - uses: actions/stale@v4
-					        with:
-					          delete-branch: true
-				""".trimIndent(),
-			)
-
-			val results = check<RequiredPermissionsRule>(file)
-
-			results shouldHave noFindings()
-		}
-
-		@Test fun `reports when missing issues and pr permissions`() {
-			val file = workflow(
-				"""
-					on: push
-					jobs:
-					  test:
-					    permissions:
-					      packages: read
-					    runs-on: ubuntu-latest
-					    steps:
-					      - uses: actions/stale@v4
-				""".trimIndent(),
-			)
-
-			val results = check<RequiredPermissionsRule>(file)
-
-			results shouldHave exactFindings(
-				aFinding(
-					"MissingRequiredActionPermissions",
-					"Step[actions/stale@v4] in Job[test] requires `issues: write` permission for `actions/stale` to work: " +
-							"To comment or close stale issues.",
-				),
-				aFinding(
-					"MissingRequiredActionPermissions",
-					"Step[actions/stale@v4] in Job[test] requires `pull-requests: write` permission for `actions/stale` to work: " +
-							"To comment or close stale PRs.",
-				),
-			)
-		}
-
-		@MethodSource("net.twisterrob.ghlint.rules.RequiredPermissionsRuleTest#gitHubTokens")
-		@ParameterizedTest
-		fun `reports when missing issues and pr permissions for github token`(
-			githubToken: String,
-		) {
-			val file = workflow(
-				"""
-					on: push
-					jobs:
-					  test:
-					    permissions:
-					      packages: read
-					    runs-on: ubuntu-latest
-					    steps:
-					      - uses: actions/stale@v4
-					        with:
-					          token: ${githubToken}
-				""".trimIndent(),
-			)
-
-			val results = check<RequiredPermissionsRule>(file)
-
-			results shouldHave exactFindings(
-				aFinding(
-					"MissingRequiredActionPermissions",
-					"Step[actions/stale@v4] in Job[test] requires `issues: write` permission for `actions/stale` to work: " +
-							"To comment or close stale issues.",
-				),
-				aFinding(
-					"MissingRequiredActionPermissions",
-					"Step[actions/stale@v4] in Job[test] requires `pull-requests: write` permission for `actions/stale` to work: " +
-							"To comment or close stale PRs.",
-				),
-			)
-		}
-
-		@Test fun `reports when missing basic and delete-branch permissions`() {
-			val file = workflow(
-				"""
-					on: push
-					jobs:
-					  test:
-					    permissions:
-					      packages: read
-					    runs-on: ubuntu-latest
-					    steps:
-					      - uses: actions/stale@v4
-					        with:
-					          delete-branch: true
-				""".trimIndent(),
-			)
-
-			val results = check<RequiredPermissionsRule>(file)
-
-			results shouldHave exactFindings(
-				aFinding(
-					"MissingRequiredActionPermissions",
-					"Step[actions/stale@v4] in Job[test] requires `issues: write` permission for `actions/stale` to work: " +
-							"To comment or close stale issues.",
-				),
-				aFinding(
-					"MissingRequiredActionPermissions",
-					"Step[actions/stale@v4] in Job[test] requires `pull-requests: write` permission for `actions/stale` to work: " +
-							"To comment or close stale PRs.",
-				),
-				aFinding(
-					"MissingRequiredActionPermissions",
-					"Step[actions/stale@v4] in Job[test] requires `contents: write` permission for `actions/stale` to work: " +
-							"To delete HEAD branches when closing PRs.",
-				),
-			)
-		}
-
-		@Test fun `reports when missing delete-branch permission`() {
-			val file = workflow(
-				"""
-					on: push
-					jobs:
-					  test:
-					    permissions:
-					      issues: write
-					      pull-requests: write
-					    runs-on: ubuntu-latest
-					    steps:
-					      - uses: actions/stale@v4
-					        with:
-					          delete-branch: true
-				""".trimIndent(),
-			)
-
-			val results = check<RequiredPermissionsRule>(file)
-
-			results shouldHave singleFinding(
-				"MissingRequiredActionPermissions",
-				"Step[actions/stale@v4] in Job[test] requires `contents: write` permission for `actions/stale` to work: " +
-						"To delete HEAD branches when closing PRs.",
-			)
-		}
-
-		@Test fun `reports when missing delete-branch contents permission required level`() {
-			val file = workflow(
-				"""
-					on: push
-					jobs:
-					  test:
-					    permissions:
-					      contents: read
-					      issues: write
-					      pull-requests: write
-					    runs-on: ubuntu-latest
-					    steps:
-					      - uses: actions/stale@v4
-					        with:
-					          delete-branch: true
-				""".trimIndent(),
-			)
-
-			val results = check<RequiredPermissionsRule>(file)
-
-			results shouldHave singleFinding(
-				"MissingRequiredActionPermissions",
-				"Step[actions/stale@v4] in Job[test] requires `contents: write` permission for `actions/stale` to work: " +
-						"To delete HEAD branches when closing PRs.",
-			)
-		}
-	}
-
-	companion object {
-		@JvmStatic
-		fun gitHubTokens(): List<String> = listOf(
-			"\${{ github.token }}",
-			"\${{github.token}}",
-			"\${{   github.token}}",
-			"\${{github.token   }}",
-			"\${{ secrets.GITHUB_TOKEN }}",
-			"\${{secrets.GITHUB_TOKEN}}",
-			"\${{   secrets.GITHUB_TOKEN}}",
-			"\${{   secrets.GITHUB_TOKEN   }}",
+	@Test fun `reports each missing scope with its own reason on the step that requires it`() {
+		val rule = RequiredPermissionsRule(
+			mapOf(
+				"some/action" to { step ->
+					if (step.uses.ref == "v2") {
+						setOf(
+							RequiredScope(Scope(Permission.CONTENTS, Access.READ), "read files"),
+							RequiredScope(Scope(Permission.CHECKS, Access.WRITE), "publish checks"),
+							RequiredScope(Scope(Permission.ISSUES, Access.WRITE), "close issues"),
+						)
+					} else {
+						emptySet()
+					}
+				},
+			),
 		)
+		val file = workflow(
+			"""
+				on: push
+				permissions:
+				  contents: write
+				  issues: read
+				jobs:
+				  test:
+				    runs-on: test
+				    steps:
+				      - uses: some/action@v1
+				      - uses: some/action@v2
+			""".trimIndent(),
+		)
+
+		val results = rule.check(file)
+
+		results shouldHave exactFindings(
+			aFinding(
+				issue = "MissingRequiredActionPermissions",
+				message = "Step[some/action@v2] in Job[test] requires `checks: write` for `some/action` to publish checks.",
+				location = file("-", 3),
+			),
+			aFinding(
+				issue = "MissingRequiredActionPermissions",
+				message = "Step[some/action@v2] in Job[test] requires `issues: write` for `some/action` to close issues.",
+				location = file("-", 3),
+			),
+		)
+	}
+
+	@Test fun `an empty job declaration overrides workflow permissions`() {
+		val file = workflow(
+			"""
+				on: push
+				permissions: write-all
+				jobs:
+				  test:
+				    runs-on: test
+				    permissions: {}
+				    steps:
+				      - uses: actions/checkout@v4
+				        with:
+				          token: ${'$'}{{ github.token }}
+			""".trimIndent(),
+		)
+
+		val results = check<RequiredPermissionsRule>(file)
+
+		results shouldHave singleFinding(
+			issue = "MissingRequiredActionPermissions",
+			message = "Step[actions/checkout@v4] in Job[test] requires `contents: read` for `actions/checkout` " +
+					"to read the repository contents.",
+			location = file("-", 3),
+		)
+	}
+
+	@Test fun `only the upload requires write access when the workflow grants read-all`() {
+		val file = workflow(
+			"""
+				on: [push, pull_request]
+				permissions: read-all
+				jobs:
+				  test:
+				    runs-on: test
+				    steps:
+				      - uses: actions/checkout@v7
+				      - uses: github/codeql-action/upload-sarif@v4
+			""".trimIndent(),
+		)
+
+		val results = check<RequiredPermissionsRule>(file)
+
+		results shouldHave singleFinding(
+			issue = "MissingRequiredActionPermissions",
+			message = "Step[github/codeql-action/upload-sarif@v4] in Job[test] requires `security-events: write` " +
+					"for `github/codeql-action/upload-sarif` to upload SARIF results to code scanning.",
+			location = file("-", 4),
+		)
+	}
+
+	@Test fun `does not assume repository defaults or permissions for unknown actions`() {
+		val file = workflow(
+			"""
+				on: push
+				jobs:
+				  defaults:
+				    runs-on: test
+				    steps:
+				      - uses: actions/checkout@v7
+				      - uses: github/codeql-action/upload-sarif@v4
+				  unknown:
+				    runs-on: test
+				    permissions: {}
+				    steps:
+				      - uses: someone/checkout@v7
+				      - uses: github/codeql-action/analyze@v4
+			""".trimIndent(),
+		)
+
+		check<RequiredPermissionsRule>(file) shouldHave noFindings()
+	}
+
+	@Test fun `alternative checkout credentials and pull request uploads need no extra grants`() {
+		val file = workflow(
+			"""
+				on:
+				  pull_request:
+				    branches: [main]
+				jobs:
+				  test:
+				    runs-on: test
+				    permissions: {}
+				    steps:
+				      - uses: actions/checkout@v7
+				        with:
+				          token: ${'$'}{{ secrets.PAT }}
+				      - uses: actions/checkout@v7
+				        with:
+				          ssh-key: ${'$'}{{ secrets.SSH_KEY }}
+				      - uses: github/codeql-action/upload-sarif@v4
+			""".trimIndent(),
+		)
+
+		check<RequiredPermissionsRule>(file) shouldHave noFindings()
+	}
+
+	@Test fun `the two actions have sufficient permissions`() {
+		val file = workflow(
+			"""
+				on: push
+				jobs:
+				  test:
+				    runs-on: test
+				    permissions:
+				      contents: write
+				      security-events: write
+				    steps:
+				      - uses: actions/checkout@v7
+				      - uses: github/codeql-action/upload-sarif@v4
+			""".trimIndent(),
+		)
+
+		check<RequiredPermissionsRule>(file) shouldHave noFindings()
 	}
 }
