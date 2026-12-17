@@ -3,21 +3,14 @@ package net.twisterrob.ghlint.model
 import io.kotest.matchers.nulls.beNull
 import io.kotest.matchers.should
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.shouldNot
 import net.twisterrob.ghlint.testing.load
 import net.twisterrob.ghlint.testing.workflow
-import org.intellij.lang.annotations.Language
 import org.junit.jupiter.api.Test
 
 class EffectivePermissionsKtTest {
 
-	private fun loadSingleJob(@Language("yaml") yaml: String): Job {
-		val file = load(workflow(yaml))
-		return (file.content as Workflow).jobs.values.single()
-	}
-
-	@Test fun `missing permissions`() {
-		val job = loadSingleJob(
+	@Test fun `absent permissions leave repository defaults unknown`() {
+		val file = workflow(
 			"""
 				on: push
 				jobs:
@@ -25,141 +18,47 @@ class EffectivePermissionsKtTest {
 				    runs-on: test
 				    steps:
 				      - uses: some/action@v1
-			""".trimIndent(),
-		)
-
-		job.effectivePermissions should beNull()
-	}
-
-	@Test fun `missing permissions on reusable job`() {
-		val job = loadSingleJob(
-			"""
-				on: push
-				jobs:
-				  test:
+				  call:
 				    uses: reusable/workflow.yml
 			""".trimIndent(),
 		)
 
-		job.effectivePermissions should beNull()
+		val jobs = (load(file).content as Workflow).jobs
+
+		jobs.getValue("test").effectivePermissions should beNull()
+		jobs.getValue("call").effectivePermissions should beNull()
 	}
 
-	@Test fun `no permissions defined on job`() {
-		val job = loadSingleJob(
-			"""
-				on: push
-				jobs:
-				  test:
-				    runs-on: test
-				    permissions: {}
-				    steps:
-				      - uses: some/action@v1
-			""".trimIndent(),
-		)
-
-		job.effectivePermissions shouldNot beNull()
-	}
-
-	@Test fun `no permissions defined on reusable job`() {
-		val job = loadSingleJob(
-			"""
-				on: push
-				jobs:
-				  test:
-				    uses: reusable/workflow.yml
-				    permissions: {}
-			""".trimIndent(),
-		)
-
-		job.effectivePermissions shouldNot beNull()
-	}
-
-	@Test fun `no permissions defined on workflow`() {
-		val job = loadSingleJob(
-			"""
-				on: push
-				permissions: {}
-				jobs:
-				  test:
-				    runs-on: test
-				    steps:
-				      - uses: some/action@v1
-			""".trimIndent(),
-		)
-
-		job.effectivePermissions shouldNot beNull()
-	}
-
-	@Test fun `some permissions defined on job`() {
-		val job = loadSingleJob(
-			"""
-				on: push
-				jobs:
-				  test:
-				    runs-on: test
-				    permissions:
-				      contents: read
-				      pull-requests: write
-				    steps:
-				      - uses: some/action@v1
-			""".trimIndent(),
-		)
-
-		job.effectivePermissions shouldNot beNull()
-	}
-
-	@Test fun `some permissions defined on reusable job`() {
-		val job = loadSingleJob(
-			"""
-				on: push
-				jobs:
-				  test:
-				    uses: reusable/workflow.yml
-				    permissions:
-				      contents: read
-				      pull-requests: write
-			""".trimIndent(),
-		)
-
-		job.effectivePermissions shouldNot beNull()
-	}
-
-	@Test fun `some permissions defined on workflow`() {
-		val job = loadSingleJob(
+	@Test fun `jobs inherit the workflow declaration unless they replace it`() {
+		val file = workflow(
 			"""
 				on: push
 				permissions:
 				  contents: read
-				  pull-requests: write
 				jobs:
-				  test:
+				  inherit:
 				    runs-on: test
 				    steps:
 				      - uses: some/action@v1
-			""".trimIndent(),
-		)
-
-		job.effectivePermissions shouldNot beNull()
-	}
-
-	@Test fun `some permissions defined on workflow and job`() {
-		val job = loadSingleJob(
-			"""
-				on: push
-				permissions:
-				  contents: read
-				  pull-requests: write
-				jobs:
-				  test:
+				  replace:
 				    runs-on: test
 				    permissions:
-				      statuses: read
 				      checks: write
 				    steps:
 				      - uses: some/action@v1
+				  call:
+				    uses: reusable/workflow.yml
+				  deny:
+				    uses: reusable/workflow.yml
+				    permissions: {}
 			""".trimIndent(),
 		)
 
-		job.effectivePermissions?.map shouldBe job.permissions?.map
+		val jobs = (load(file).content as Workflow).jobs
+
+		jobs.getValue("inherit").effectivePermissions?.map shouldBe mapOf("contents" to "read")
+		jobs.getValue("replace").effectivePermissions?.map shouldBe mapOf("checks" to "write")
+		jobs.getValue("call").effectivePermissions?.map shouldBe mapOf("contents" to "read")
+		jobs.getValue("deny").effectivePermissions?.map shouldBe emptyMap()
 	}
 }
