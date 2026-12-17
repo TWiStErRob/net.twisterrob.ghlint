@@ -21,6 +21,9 @@ class SeesEnvVarKtTest {
 			is InvalidContent -> error("Invalid content: ${content.error}")
 		}
 
+	private fun shellFor(stepKey: String): String =
+		if (stepKey == "run") "shell: bash" else ""
+
 	private fun loadActionRunStep(@Language("yaml") yaml: String): Step =
 		load(action(yaml)).theStep
 
@@ -265,7 +268,7 @@ class SeesEnvVarKtTest {
 				  using: composite
 				  steps:
 				    - ${stepKey}: ${stepValue}
-				      shell: bash
+				      ${shellFor(stepKey)}
 			""".trimIndent(),
 		)
 
@@ -286,7 +289,7 @@ class SeesEnvVarKtTest {
 				    - ${stepKey}: ${stepValue}
 				      env:
 				        MY_VAR: value
-				      shell: bash
+				      ${shellFor(stepKey)}
 			""".trimIndent(),
 		)
 
@@ -309,7 +312,7 @@ class SeesEnvVarKtTest {
 				        MY_VAR1: value1
 				        MY_VAR: value
 				        MY_VAR2: value2
-				      shell: bash
+				      ${shellFor(stepKey)}
 			""".trimIndent(),
 		)
 
