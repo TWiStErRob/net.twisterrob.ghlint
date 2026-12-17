@@ -25,6 +25,7 @@ public class DefaultRuleSet : RuleSet by LazyRuleSet(
 	::MissingShellRule,
 	::PreferGitHubTokenRule,
 	::RedundantShellRule,
+	::RequiredPermissionsRule,
 	::SafeEnvironmentFileRedirectRule,
 	::ScriptInjectionRule,
 )
