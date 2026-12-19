@@ -26,6 +26,45 @@ class SnakePermissionsTest {
 	private fun loadUnsafe(@Language("yaml") yaml: String): File =
 		loadUnsafe(workflow(yaml))
 
+	@Test fun `workflow with read-all grants read access except for id-token`() {
+		val workflow = load(
+			"""
+				on: push
+				permissions: read-all
+				jobs:
+				  test:
+				    uses: reusable/workflow.yml
+			""".trimIndent()
+		).theWorkflow
+
+		val permissions = workflow.permissions.shouldNotBeNull()
+		permissions.idToken shouldBe Access.NONE
+		(Permission.entries - Permission.ID_TOKEN).forEach { permission ->
+			permissions[permission] shouldBe Access.READ
+			permissions.map[permission.value] shouldBe "read"
+		}
+	}
+
+	@Test fun `job with write-all grants write access`() {
+		val job = load(
+			"""
+				on: push
+				jobs:
+				  test:
+				    permissions: write-all
+				    runs-on: test
+				    steps:
+				      - uses: actions/checkout@v4
+			""".trimIndent()
+		).theJob
+
+		val permissions = job.permissions.shouldNotBeNull()
+		Permission.entries.forEach { permission ->
+			permissions[permission] shouldBe Access.WRITE
+			permissions.map[permission.value] shouldBe "write"
+		}
+	}
+
 	@CsvSource(
 		"read, READ",
 		"write, WRITE",

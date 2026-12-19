@@ -6,6 +6,10 @@ package net.twisterrob.ghlint.model
  */
 public interface Workflow : Component, Content {
 
+	/** The event names declared by `on`, without any event filters. */
+	public val events: Set<String>
+		get() = emptySet()
+
 	public val name: String?
 	public val env: Env?
 	public val jobs: Map<String, Job>
