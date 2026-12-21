@@ -37,6 +37,7 @@ r8 = { module = "com.android.tools:r8", version.ref = "r8" }
 classgraph = { module = "io.github.classgraph:classgraph", version.ref = "classgraph" }
 
 test-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit-jupiter" }
+test-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit-jupiter" }
 
 test-kotest-assertions = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
 test-mockito-kotlin = { module = "org.mockito.kotlin:mockito-kotlin", version.ref = "mockito-kotlin" }
