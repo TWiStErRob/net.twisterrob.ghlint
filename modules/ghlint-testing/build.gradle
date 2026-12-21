@@ -8,6 +8,7 @@ dependencies {
 	implementation(projects.ghlint)
 	api(libs.test.kotest.assertions)
 	api(libs.test.jupiter)
+	api(libs.test.launcher)
 	implementation(libs.classgraph)
 	implementation(libs.kotlin.reflection)
 }
